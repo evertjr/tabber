@@ -1,71 +1,50 @@
-# tabber README
+# Tabber — OpenAI‑Compatible Inline Autocomplete
 
-This is the README for your extension "tabber". After writing up a brief description, we recommend including the following sections.
+Tabber is a lightweight, provider‑agnostic inline code completion extension for VS Code. It connects to any OpenAI‑compatible server (OpenAI, LM Studio, vLLM, OpenRouter, self‑hosted) and provides fast, relevant suggestions with a Fill‑In‑the‑Middle (FIM) flow.
 
-## Features
+Highlights
 
-Describe specific features of your extension including screenshots of your extension in action. Image paths are relative to this README file.
-
-For example if there is an image subfolder under your extension project workspace:
-
-\!\[feature X\]\(images/feature-x.png\)
-
-> Tip: Many popular extensions utilize animations. This is an excellent way to show off your extension! We recommend short, focused animations that are easy to follow.
+- OpenAI‑compatible by default: set base URL + model.
+- FIM with suffix on `/v1/completions`: strict insertion at cursor.
+- Single‑line suggestions by default; accept to get the next line.
+- Minimal, sensible defaults; no provider‑specific setup required.
 
 ## Requirements
 
-If you have any requirements or dependencies, add a section describing those and how to install and configure them.
+An OpenAI‑compatible HTTP API implementing:
 
-## Extension Settings
+- `POST /v1/completions` (recommended; supports FIM via `suffix`)
+- or `POST /v1/chat/completions`
 
-Include if your extension adds any VS Code settings through the `contributes.configuration` extension point.
+Examples:
 
-For example:
+- LM Studio: local server at `http://127.0.0.1:1234`.
+- OpenAI API: `https://api.openai.com` (+ API key).
+- Ollama: enable the OpenAI API compatibility (often `http://localhost:11434`).
 
-This extension contributes the following settings:
+## Configuration
 
-* `myExtension.enable`: Enable/disable this extension.
-* `myExtension.thing`: Set to `blah` to do something.
+- `tabber.backend`: preset only — `openaiCompatible` (default), `lmstudio`, `ollama`, `openai`.
+- `tabber.provider.baseUrl`: OpenAI‑compatible base URL.
+- `tabber.provider.model`: model name.
+- `tabber.provider.apiKey`: optional API key.
+- `tabber.provider.useChatCompletions`: use `/v1/chat/completions` instead of `/v1/completions`.
 
-## Known Issues
+Behavior defaults: temperature 0.0, short max tokens, 200‑line window, single‑line suggestions (manual up to 3).
 
-Calling out known issues can help limit users opening duplicate issues against your extension.
+## Commands
 
-## Release Notes
+- Tabber: Toggle Autocomplete Enabled
+- Tabber: Force Autocomplete
+- Tabber: Open Logs
+- Tabber: Copy Last Prompt
 
-Users appreciate release notes as you update your extension.
+## How It Builds Context
 
-### 1.0.0
+Completions endpoint (preferred): raw prefix as prompt + `suffix` param for strict FIM.
 
-Initial release of ...
+Chat endpoint: strict system message + user message with PREFIX/SUFFIX markers (windowed). Optional context can be enabled (LSP/recent/clipboard).
 
-### 1.0.1
+## License
 
-Fixed issue #.
-
-### 1.1.0
-
-Added features X, Y, and Z.
-
----
-
-## Following extension guidelines
-
-Ensure that you've read through the extensions guidelines and follow the best practices for creating your extension.
-
-* [Extension Guidelines](https://code.visualstudio.com/api/references/extension-guidelines)
-
-## Working with Markdown
-
-You can author your README using Visual Studio Code. Here are some useful editor keyboard shortcuts:
-
-* Split the editor (`Cmd+\` on macOS or `Ctrl+\` on Windows and Linux).
-* Toggle preview (`Shift+Cmd+V` on macOS or `Shift+Ctrl+V` on Windows and Linux).
-* Press `Ctrl+Space` (Windows, Linux, macOS) to see a list of Markdown snippets.
-
-## For more information
-
-* [Visual Studio Code's Markdown Support](http://code.visualstudio.com/docs/languages/markdown)
-* [Markdown Syntax Reference](https://help.github.com/articles/markdown-basics/)
-
-**Enjoy!**
+MIT
