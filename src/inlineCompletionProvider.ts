@@ -19,6 +19,7 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
   // Lightweight in-memory context services
   private static visited = new RecentlyVisitedService();
   private static edited = new RecentlyEditedService();
+  private inFlight?: AbortController;
 
   async provideInlineCompletionItems(
     document: vscode.TextDocument,
@@ -26,6 +27,7 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
     context: vscode.InlineCompletionContext,
     token: vscode.CancellationToken,
   ): Promise<vscode.InlineCompletionList | vscode.InlineCompletionItem[] | null | undefined> {
+    let requestController: AbortController | undefined;
     try {
       if (!isEnabled()) return null;
       if (token.isCancellationRequested) return null;
@@ -99,8 +101,13 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
       if (cfgAll.debugLogPrompt) logLine(`Prompt:\n${prompt}`);
       setLastPrompt(prompt);
 
-      const abort = new AbortController();
-      token.onCancellationRequested(() => abort.abort());
+      // Cancel superseded requests; enforce single in-flight
+      if (this.inFlight) {
+        try { this.inFlight.abort(); } catch {}
+      }
+      requestController = new AbortController();
+      this.inFlight = requestController;
+      token.onCancellationRequested(() => requestController?.abort());
       this.setLoading(true);
 
       let stop = languageStopSequences(langId) || [];
@@ -131,7 +138,7 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
         }
       }
 
-      let completionText = await fetchCompletion(requestCfg as any, { prompt: effectivePrompt, stop, suffix: suffixParam }, abort.signal);
+      let completionText = await fetchCompletion(requestCfg as any, { prompt: effectivePrompt, stop, suffix: suffixParam }, requestController!.signal);
 
       // Post-process: keep only new text, trim echoes
       const maxLines = wasManuallyTriggered ? 3 : 1;
@@ -162,6 +169,18 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
     } finally {
       this.setLoading(false);
       this.setEnabled(isEnabled());
+      // Clear inFlight if it is ours
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+      if (this.inFlight && this.inFlight.signal.aborted) {
+        // keep cleared; a new request will set a new controller
+      }
+      if (this.inFlight && !this.inFlight.signal.aborted) {
+        // nothing
+      }
+      // If this inFlight belongs to this request, clear it so next request can create anew
+      if (requestController && this.inFlight === requestController) {
+        this.inFlight = undefined;
+      }
     }
   }
 }

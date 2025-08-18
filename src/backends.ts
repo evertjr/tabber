@@ -12,11 +12,37 @@ export async function fetchCompletion(cfg: TabberConfig, params: CompletionParam
   return requestOpenAICompatible(cfg, params, signal);
 }
 
+const DEFAULT_TIMEOUT_MS = 10000; // 10s per-request timeout
+
+function withTimeoutSignal(parent: AbortSignal | undefined, timeoutMs: number = DEFAULT_TIMEOUT_MS) {
+  const controller = new AbortController();
+  let timer: any | undefined;
+
+  const onAbort = () => controller.abort(parent?.reason);
+  if (parent) {
+    if (parent.aborted) {
+      controller.abort(parent.reason);
+    } else {
+      parent.addEventListener('abort', onAbort, { once: true });
+    }
+  }
+  timer = setTimeout(() => controller.abort(new DOMException('TimeoutError', 'TimeoutError') as any), timeoutMs);
+
+  const cleanup = () => {
+    if (timer) clearTimeout(timer);
+    if (parent) parent.removeEventListener('abort', onAbort as any);
+  };
+
+  return { signal: controller.signal, cleanup };
+}
+
 async function requestOpenAICompatible(cfg: TabberConfig, { prompt, stop, suffix }: CompletionParams, signal?: AbortSignal): Promise<string> {
   if (!cfg.providerModel) throw new LLMError('Model not set (tabber.provider.model)');
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (cfg.providerApiKey) headers['Authorization'] = `Bearer ${cfg.providerApiKey}`;
 
+  const { signal: tSignal, cleanup } = withTimeoutSignal(signal);
+  try {
   if (cfg.providerUseChatCompletions) {
     // POST {base}/chat/completions
     const url = new URL('/v1/chat/completions', cfg.providerBaseUrl).toString();
@@ -34,7 +60,7 @@ async function requestOpenAICompatible(cfg: TabberConfig, { prompt, stop, suffix
       method: 'POST',
       headers,
       body: JSON.stringify(body),
-      signal,
+      signal: tSignal,
     } as any);
     if (!res.ok) throw new LLMError(`OpenAI chat error: ${res.status} ${res.statusText}`);
     const data: any = await (res.json() as any);
@@ -54,7 +80,7 @@ async function requestOpenAICompatible(cfg: TabberConfig, { prompt, stop, suffix
       method: 'POST',
       headers,
       body: JSON.stringify(body),
-      signal,
+      signal: tSignal,
     } as any);
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
@@ -63,12 +89,15 @@ async function requestOpenAICompatible(cfg: TabberConfig, { prompt, stop, suffix
         const retryBody = { ...body };
         delete retryBody.stop;
         retryBody.max_tokens = Math.max(32, Math.floor((cfg.maxResponseChars ?? 64) / 2));
-        res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(retryBody), signal } as any);
+        res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(retryBody), signal: tSignal } as any);
       }
       if (!res.ok) throw new LLMError(`OpenAI error: ${res.status} ${res.statusText}: ${errText}`);
     }
     const data: any = await (res.json() as any);
     return data.choices?.[0]?.text ?? '';
+  }
+  } finally {
+    cleanup();
   }
 }
 
