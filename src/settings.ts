@@ -24,6 +24,7 @@ export interface TabberConfig {
   fimPrefixTag: string;
   fimSuffixTag: string;
   fimMiddleTag: string;
+  fimTemplate: 'qwen' | 'suffix' | 'codestral';
 }
 
 const SECTION = 'tabber';
@@ -67,6 +68,7 @@ export function getConfig(): TabberConfig {
     fimPrefixTag: c.get<string>('fim.prefixTag', '<fim_prefix>'),
     fimSuffixTag: c.get<string>('fim.suffixTag', '<fim_suffix>'),
     fimMiddleTag: c.get<string>('fim.middleTag', '<fim_middle>'),
+    fimTemplate: c.get<'qwen' | 'suffix' | 'codestral'>('fim.template', 'qwen'),
   };
 }
 

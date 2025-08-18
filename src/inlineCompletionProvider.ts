@@ -117,25 +117,31 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
       // Use configured endpoint; do not override to chat heuristically.
       let requestCfg = { ...cfg };
 
-      // FIM handling
-      const fimEnabled = cfgAll.fimEnabled;
-      const useSuffixParam = requestCfg.fimUseSuffixParam as unknown as boolean;
+      // Endpoint handling
       const backendIsCompletion = !requestCfg.providerUseChatCompletions;
-
       let effectivePrompt = prompt;
       let suffixParam: string | undefined = undefined;
-      if (fimEnabled) {
-        if (backendIsCompletion && useSuffixParam) {
-          // FIM via suffix param: send raw prefix only (no instructions/markers), suffix via param
-          effectivePrompt = prefix;
-          suffixParam = suffix;
-          logLine('FIM: using suffix parameter');
+      if (backendIsCompletion) {
+        // Choose FIM template by config
+        const fimTemplate = cfgAll.fimTemplate;
+        if (fimTemplate === 'qwen') {
+          effectivePrompt = `<|fim_prefix|>${prefix}<|fim_suffix|>${suffix}<|fim_middle|>`;
+          suffixParam = undefined; // embed suffix in prompt for Qwen template
+          logLine('Completions endpoint: FIM template=qwen (embedding <|fim_*|> tokens)');
+        } else if (fimTemplate === 'codestral') {
+          // Codestral template expects suffix first, then prefix
+          effectivePrompt = `[SUFFIX]${suffix}[PREFIX] ${prefix}`;
+          suffixParam = undefined; // do not send suffix param when embedding
+          logLine('Completions endpoint: FIM template=codestral ([SUFFIX]{suffix}[PREFIX]{prefix})');
         } else {
-          // Embed generic FIM tags to guide infill when suffix param not available
-          const fimBlock = `${cfgAll.fimPrefixTag}${prefix}${cfgAll.fimSuffixTag}${suffix}${cfgAll.fimMiddleTag}`;
-          effectivePrompt = `${prompt}\n${fimBlock}`;
-          logLine('FIM: embedded tags in prompt (no suffix param)');
+          effectivePrompt = prefix; // raw prefix only
+          suffixParam = suffix;     // pass suffix via API
+          logLine('Completions endpoint: FIM template=suffix (strict suffix parameter)');
         }
+      } else {
+        // Chat endpoint: keep structured prompt with PREFIX/SUFFIX markers
+        effectivePrompt = prompt;
+        logLine('Chat endpoint: sending PREFIX/SUFFIX in user message');
       }
 
       let completionText = await fetchCompletion(requestCfg as any, { prompt: effectivePrompt, stop, suffix: suffixParam }, requestController!.signal);

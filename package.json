@@ -114,6 +114,12 @@
           "type": "string",
           "default": "<fim_middle>",
           "markdownDescription": "FIM middle tag to embed when not using suffix param."
+        },
+        "tabber.fim.template": {
+          "type": "string",
+          "enum": ["qwen", "suffix", "codestral"],
+          "default": "qwen",
+          "markdownDescription": "FIM template for /v1/completions. 'qwen' embeds <|fim_*|> tokens; 'codestral' uses [SUFFIX]{suffix}[PREFIX]{prefix}; 'suffix' sends raw prefix + suffix parameter."
         }
       ,
         "tabber.context.enabled": {

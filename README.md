@@ -48,3 +48,16 @@ Chat endpoint: strict system message + user message with PREFIX/SUFFIX markers (
 ## License
 
 MIT
+
+## Documentation
+
+See the docs/ folder for detailed guides:
+
+- docs/overview.md — high‑level overview and architecture
+- docs/configuration.md — settings, presets, and recommended defaults
+- docs/fim-templates.md — FIM strategies (qwen, codestral, suffix) and how to add new ones
+- docs/context.md — how context is built and tuned
+- docs/backends.md — OpenAI‑compatible backend behavior and requests
+- docs/dev.md — development, building, debugging, and testing
+- docs/scaling.md — adding new models, templates, stop sequences, and features
+- docs/troubleshooting.md — common issues and fixes
