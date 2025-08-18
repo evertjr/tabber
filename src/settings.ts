@@ -1,23 +1,15 @@
 import * as vscode from 'vscode';
 
-export type Backend = 'ollama' | 'lmstudio' | 'openai';
+export type Backend = 'openaiCompatible' | 'lmstudio' | 'ollama' | 'openai';
 
 export interface TabberConfig {
   enableTabAutocomplete: boolean;
   backend: Backend;
-  // Ollama
-  ollamaBaseUrl: string;
-  ollamaModel: string;
-  // OpenAI compatible (LM Studio)
-  openaiBaseUrl: string;
-  openaiApiKey?: string;
-  openaiModel: string;
-  openaiUseChatCompletions: boolean;
-  // LM Studio (native provider)
-  lmstudioBaseUrl: string;
-  lmstudioApiKey?: string;
-  lmstudioModel: string;
-  lmstudioUseChatCompletions: boolean;
+  // OpenAI-compatible provider (LM Studio, vLLM, OpenAI, OpenRouter, etc.)
+  providerBaseUrl: string;
+  providerApiKey?: string;
+  providerModel: string;
+  providerUseChatCompletions: boolean;
   // Behavior
   minPrefixChars: number;
   minSuffixChars: number;
@@ -38,19 +30,30 @@ const SECTION = 'tabber';
 
 export function getConfig(): TabberConfig {
   const c = vscode.workspace.getConfiguration(SECTION);
+  const backend = c.get<Backend>('backend', 'openaiCompatible');
+  let providerBaseUrl = c.get<string>('provider.baseUrl', '');
+  const providerApiKey = c.get<string | undefined>('provider.apiKey') || undefined;
+  const providerModel = c.get<string>('provider.model', '');
+  let providerUseChatCompletions = c.get<boolean>('provider.useChatCompletions', undefined as any);
+
+  // Apply sensible defaults per preset if not explicitly set by user
+  if (!providerBaseUrl) {
+    providerBaseUrl = backend === 'openai' ? 'https://api.openai.com'
+      : backend === 'lmstudio' ? 'http://127.0.0.1:1234'
+      : backend === 'ollama' ? 'http://localhost:11434'
+      : 'http://127.0.0.1:1234';
+  }
+  if (providerUseChatCompletions === undefined) {
+    providerUseChatCompletions = backend === 'openai'; // chat default for OpenAI; completions otherwise
+  }
+
   return {
     enableTabAutocomplete: c.get<boolean>('enableTabAutocomplete', true),
-    backend: c.get<Backend>('backend', 'ollama'),
-    ollamaBaseUrl: c.get<string>('ollama.baseUrl', 'http://localhost:11434'),
-    ollamaModel: c.get<string>('ollama.model', ''),
-    openaiBaseUrl: c.get<string>('openai.baseUrl', 'https://api.openai.com'),
-    openaiApiKey: c.get<string | undefined>('openai.apiKey') || undefined,
-    openaiModel: c.get<string>('openai.model', ''),
-    openaiUseChatCompletions: c.get<boolean>('openai.useChatCompletions', false),
-    lmstudioBaseUrl: c.get<string>('lmstudio.baseUrl', 'http://127.0.0.1:1234'),
-    lmstudioApiKey: c.get<string | undefined>('lmstudio.apiKey') || undefined,
-    lmstudioModel: c.get<string>('lmstudio.model', ''),
-    lmstudioUseChatCompletions: c.get<boolean>('lmstudio.useChatCompletions', true),
+    backend,
+    providerBaseUrl,
+    providerApiKey,
+    providerModel,
+    providerUseChatCompletions,
     minPrefixChars: c.get<number>('minPrefixChars', 10),
     minSuffixChars: c.get<number>('minSuffixChars', 10),
     maxResponseChars: c.get<number>('maxResponseChars', 256),

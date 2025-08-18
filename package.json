@@ -24,59 +24,29 @@
         },
         "tabber.backend": {
           "type": "string",
-          "enum": ["ollama", "lmstudio", "openai"],
-          "default": "lmstudio",
-          "markdownDescription": "Backend provider. 'ollama' for Ollama, 'lmstudio' for LM Studio native, 'openai' for OpenAI-compatible servers."
+          "enum": ["openaiCompatible", "lmstudio", "ollama", "openai"],
+          "default": "openaiCompatible",
+          "markdownDescription": "Backend preset. All use OpenAI-compatible endpoints; presets just prefill sensible defaults."
         },
-        "tabber.ollama.baseUrl": {
-          "type": "string",
-          "default": "http://localhost:11434",
-          "markdownDescription": "Ollama server base URL."
-        },
-        "tabber.ollama.model": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "Ollama model name (e.g. 'llama3.1:8b-instruct' or a local model tag)."
-        },
-        "tabber.lmstudio.baseUrl": {
+        "tabber.provider.baseUrl": {
           "type": "string",
           "default": "http://127.0.0.1:1234",
-          "markdownDescription": "LM Studio server base URL (OpenAI-compatible endpoints)."
+          "markdownDescription": "OpenAI-compatible base URL (e.g., https://api.openai.com, http://127.0.0.1:1234)."
         },
-        "tabber.lmstudio.apiKey": {
+        "tabber.provider.apiKey": {
           "type": ["string", "null"],
           "default": null,
-          "markdownDescription": "LM Studio API key if configured (usually not required)."
+          "markdownDescription": "API key for OpenAI-compatible servers (if required)."
         },
-        "tabber.lmstudio.model": {
+        "tabber.provider.model": {
           "type": "string",
           "default": "",
-          "markdownDescription": "LM Studio model name (as shown in LM Studio)."
+          "markdownDescription": "Model name for OpenAI-compatible servers."
         },
-        "tabber.lmstudio.useChatCompletions": {
+        "tabber.provider.useChatCompletions": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Use /v1/chat/completions for LM Studio. Disable to use /v1/completions."
-        },
-        "tabber.openai.baseUrl": {
-          "type": "string",
-          "default": "https://api.openai.com",
-          "markdownDescription": "OpenAI-compatible service base URL (e.g., https://api.openai.com)."
-        },
-        "tabber.openai.apiKey": {
-          "type": ["string", "null"],
-          "default": null,
-          "markdownDescription": "OpenAI-compatible API key (if required)."
-        },
-        "tabber.openai.model": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "OpenAI-compatible model name (LM Studio: set the running model name)."
-        },
-        "tabber.openai.useChatCompletions": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Use chat/completions instead of completions for OpenAI-compatible servers."
+          "markdownDescription": "Use /v1/chat/completions instead of /v1/completions."
         },
         "tabber.minPrefixChars": {
           "type": "number",
@@ -191,6 +161,11 @@
       {
         "command": "tabber.openLogs",
         "title": "Tabber: Open Logs",
+        "category": "Tabber"
+      },
+      {
+        "command": "tabber.selectPreset",
+        "title": "Tabber: Select Provider Preset",
         "category": "Tabber"
       }
     ],

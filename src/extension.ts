@@ -64,6 +64,58 @@ export function activate(context: vscode.ExtensionContext) {
     })
   );
 
+  // Provider presets (OpenAI-compatible servers)
+  context.subscriptions.push(
+    vscode.commands.registerCommand('tabber.selectPreset', async () => {
+      const pick = await vscode.window.showQuickPick(
+        [
+          { label: 'OpenAI (api.openai.com)', description: 'Chat endpoint', id: 'openai' },
+          { label: 'LM Studio (127.0.0.1:1234)', description: 'Completions endpoint', id: 'lmstudio' },
+          { label: 'Ollama (OpenAI-compatible, localhost:11434)', description: 'Completions endpoint', id: 'ollama' },
+          { label: 'Custom OpenAI-Compatible…', description: 'Enter base URL and model', id: 'custom' },
+        ],
+        { placeHolder: 'Select a provider preset' },
+      );
+      if (!pick) return;
+
+      const cfg = vscode.workspace.getConfiguration('tabber');
+      try {
+        if (pick.id === 'openai') {
+          await cfg.update('backend', 'openaiCompatible', vscode.ConfigurationTarget.Global);
+          await cfg.update('provider.baseUrl', 'https://api.openai.com', vscode.ConfigurationTarget.Global);
+          await cfg.update('provider.useChatCompletions', true, vscode.ConfigurationTarget.Global);
+          void vscode.window.showInformationMessage('Preset applied: OpenAI. Set tabber.provider.model and tabber.provider.apiKey.');
+        } else if (pick.id === 'lmstudio') {
+          await cfg.update('backend', 'openaiCompatible', vscode.ConfigurationTarget.Global);
+          await cfg.update('provider.baseUrl', 'http://127.0.0.1:1234', vscode.ConfigurationTarget.Global);
+          await cfg.update('provider.useChatCompletions', false, vscode.ConfigurationTarget.Global);
+          void vscode.window.showInformationMessage('Preset applied: LM Studio. Set tabber.provider.model.');
+        } else if (pick.id === 'ollama') {
+          await cfg.update('backend', 'openaiCompatible', vscode.ConfigurationTarget.Global);
+          await cfg.update('provider.baseUrl', 'http://localhost:11434', vscode.ConfigurationTarget.Global);
+          await cfg.update('provider.useChatCompletions', false, vscode.ConfigurationTarget.Global);
+          void vscode.window.showInformationMessage('Preset applied: Ollama (OpenAI-compatible). Ensure OpenAI API is enabled in Ollama. Set tabber.provider.model.');
+        } else if (pick.id === 'custom') {
+          const baseUrl = await vscode.window.showInputBox({ prompt: 'OpenAI-compatible base URL', value: 'http://127.0.0.1:1234' });
+          if (!baseUrl) return;
+          const model = await vscode.window.showInputBox({ prompt: 'Model name (as known to the server)' });
+          if (!model) return;
+          const endpoint = await vscode.window.showQuickPick(
+            ['completions (/v1/completions)', 'chat (/v1/chat/completions)'],
+            { placeHolder: 'Select endpoint' },
+          );
+          await cfg.update('backend', 'openaiCompatible', vscode.ConfigurationTarget.Global);
+          await cfg.update('provider.baseUrl', baseUrl, vscode.ConfigurationTarget.Global);
+          await cfg.update('provider.model', model, vscode.ConfigurationTarget.Global);
+          await cfg.update('provider.useChatCompletions', endpoint?.startsWith('chat') ?? false, vscode.ConfigurationTarget.Global);
+          void vscode.window.showInformationMessage('Preset applied: Custom OpenAI-compatible');
+        }
+      } catch (e: any) {
+        void vscode.window.showErrorMessage(`Failed to apply preset: ${e?.message ?? String(e)}`);
+      }
+    })
+  );
+
   // React to settings changes
   context.subscriptions.push(
     onDidChangeConfig(() => {

@@ -113,7 +113,7 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
       // FIM handling
       const fimEnabled = cfgAll.fimEnabled;
       const useSuffixParam = requestCfg.fimUseSuffixParam as unknown as boolean;
-      const backendIsCompletion = (requestCfg.backend === 'lmstudio' && !requestCfg.lmstudioUseChatCompletions) || (requestCfg.backend === 'openai' && !requestCfg.openaiUseChatCompletions) || requestCfg.backend === 'ollama';
+      const backendIsCompletion = !requestCfg.providerUseChatCompletions;
 
       let effectivePrompt = prompt;
       let suffixParam: string | undefined = undefined;
