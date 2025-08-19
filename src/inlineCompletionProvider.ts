@@ -4,7 +4,7 @@ import { fetchCompletion, LLMError } from './backends';
 import { RecentlyVisitedService } from './context/recentlyVisited';
 import { RecentlyEditedService } from './context/recentlyEdited';
 import { getDefinitionSnippetsAt } from './context/lsp';
-import { languageStopSequences, windowedPrefixSuffix, sanitizeForModel } from './util';
+import { languageStopSequences, windowedPrefixSuffix, sanitizeForModel, getTextAfterPosition, nonWhitespaceCommonPrefixLength } from './util';
 import { setLastPrompt } from './debugState';
 import { logLine, showLogs } from './log';
 import { TypingTracker } from './typingTracker';
@@ -50,6 +50,20 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
       const cfgAll = getConfig();
       const linesAround = cfgAll.linesAroundCursor;
       const { prefix, suffix } = windowedPrefixSuffix(document, position, linesAround);
+      // Adjust suffix for solitary closer on the current line so the model doesn't anchor to it
+      const lineTail = document.lineAt(position.line).text.substring(position.character);
+      let suffixForModel = suffix;
+      let replaceExtendChars = 0;
+      try {
+        const trimmed = lineTail.trim();
+        if (trimmed.length === 1) {
+          const idx = lineTail.search(/\S/);
+          if (idx >= 0) {
+            suffixForModel = suffix.slice(idx + 1);
+            replaceExtendChars = idx + 1;
+          }
+        }
+      } catch {}
 
       const wasManuallyTriggered = context.triggerKind === vscode.InlineCompletionTriggerKind.Invoke;
       if (!wasManuallyTriggered) {
@@ -125,22 +139,27 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
         // Choose FIM template by config
         const fimTemplate = cfgAll.fimTemplate;
         if (fimTemplate === 'qwen') {
-          effectivePrompt = `<|fim_prefix|>${prefix}<|fim_suffix|>${suffix}<|fim_middle|>`;
+          effectivePrompt = `<|fim_prefix|>${prefix}<|fim_suffix|>${suffixForModel}<|fim_middle|>`;
           suffixParam = undefined; // embed suffix in prompt for Qwen template
           logLine('Completions endpoint: FIM template=qwen (embedding <|fim_*|> tokens)');
         } else if (fimTemplate === 'codestral') {
           // Codestral template expects suffix first, then prefix
-          effectivePrompt = `[SUFFIX]${suffix}[PREFIX] ${prefix}`;
+          effectivePrompt = `[SUFFIX]${suffixForModel}[PREFIX] ${prefix}`;
           suffixParam = undefined; // do not send suffix param when embedding
           logLine('Completions endpoint: FIM template=codestral ([SUFFIX]{suffix}[PREFIX]{prefix})');
         } else {
           effectivePrompt = prefix; // raw prefix only
-          suffixParam = suffix;     // pass suffix via API
+          suffixParam = suffixForModel;     // pass suffix via API
           logLine('Completions endpoint: FIM template=suffix (strict suffix parameter)');
         }
       } else {
         // Chat endpoint: keep structured prompt with PREFIX/SUFFIX markers
-        effectivePrompt = prompt;
+        effectivePrompt = buildPrompt(prefix, suffixForModel, langId, {
+          lsp: lspSnippets,
+          nearby: visitedSnippets,
+          edited: editedSnippets,
+          clipboard: clipboardText,
+        });
         logLine('Chat endpoint: sending PREFIX/SUFFIX in user message');
       }
 
@@ -153,6 +172,26 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
 
       // Single line vs multi-line handling
       let range = new vscode.Range(position, position);
+      if (replaceExtendChars > 0) {
+        const endPos = new vscode.Position(position.line, position.character + replaceExtendChars);
+        range = new vscode.Range(position, endPos);
+      }
+      // If only a single non-whitespace char remains on this line (likely auto-inserted closer)
+      // and the completion already contains it, consume it by extending the replace range.
+      try {
+        const tail = document.lineAt(position.line).text.substring(position.character);
+        const trimmed = tail.trim();
+        if (trimmed.length === 1) {
+          const solitary = trimmed[0];
+          if (solitary && completionText.includes(solitary)) {
+            const idx = tail.search(/\S/);
+            if (idx >= 0) {
+              const endPos = new vscode.Position(position.line, position.character + idx + 1);
+              range = new vscode.Range(position, endPos);
+            }
+          }
+        }
+      } catch {}
       const item = new vscode.InlineCompletionItem(completionText, range);
       // After accepting, trigger again to offer next line (like Continue)
       item.command = {
@@ -292,14 +331,19 @@ function sanitizeCompletion(raw: string, document: vscode.TextDocument, position
   let completion = raw.replace(/^```[\s\S]*?\n|```$/g, ''); // strip fenced blocks if any
   completion = sanitizeForModel(completion);
   // No explicit end-tag trimming when using Continue-like markers
-  // Remove echo of prefix end
-  const currentLineTail = document.lineAt(position.line).text.substring(position.character);
-  // If completion starts by overlapping with current tail, trim that overlap
-  if (currentLineTail && completion.startsWith(currentLineTail)) {
-    completion = completion.slice(currentLineTail.length);
+  // Remove any leading overlap with upcoming buffer to avoid duplicating closers/quotes, etc.
+  const nextChunk = getTextAfterPosition(document, position, 128);
+  if (nextChunk && completion) {
+    // Trim only equal non-whitespace prefix to avoid eating intended leading newlines/indent
+    const overlap = nonWhitespaceCommonPrefixLength(completion, nextChunk);
+    if (overlap > 0) {
+      completion = completion.slice(overlap);
+    }
   }
   // Normalize line endings
   completion = completion.replace(/\r\n/g, '\n');
+  // If the completion begins with optional spaces then a newline, preserve a newline token in single-line mode
+  const hasLeadingWhitespaceThenNewline = /^\s*\n/.test(completion);
   // Ensure indentation for multi-line
   if (completion.includes('\n')) {
     const lines = completion.split('\n');
@@ -309,7 +353,11 @@ function sanitizeCompletion(raw: string, document: vscode.TextDocument, position
   }
   // For single-line mode, take only the first line explicitly
   if (maxLines === 1) {
-    completion = completion.split('\n')[0] ?? '';
+    if (hasLeadingWhitespaceThenNewline) {
+      completion = '\n';
+    } else {
+      completion = completion.split('\n')[0] ?? '';
+    }
   }
   // Trim trailing whitespace to avoid trailing spaces causing tab growth
   completion = completion.replace(/[\t ]+$/g, '');

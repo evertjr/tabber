@@ -23,12 +23,12 @@ export function windowedPrefixSuffix(
 export function languageStopSequences(languageId: string): string[] | undefined {
   switch (languageId) {
     case 'python':
-      return ['\n'];
+      return ['\n\n'];
     case 'javascript':
     case 'typescript':
     case 'jsx':
     case 'tsx':
-      return ['\n'];
+      return ['\n\n'];
     default:
       return undefined;
   }
@@ -42,4 +42,35 @@ export function sanitizeForModel(text: string): string {
     .replace(/<fim_prefix>/g, '')
     .replace(/<fim_suffix>/g, '')
     .replace(/<fim_middle>/g, '');
+}
+
+export function getTextAfterPosition(
+  document: vscode.TextDocument,
+  position: vscode.Position,
+  maxChars: number,
+): string {
+  const end = document.lineAt(document.lineCount - 1).range.end;
+  const fullRange = new vscode.Range(position, end);
+  const text = document.getText(fullRange);
+  return text.slice(0, Math.max(0, Math.min(maxChars, text.length)));
+}
+
+export function commonPrefixLength(a: string, b: string): number {
+  const len = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < len && a.charCodeAt(i) === b.charCodeAt(i)) i++;
+  return i;
+}
+
+export function nonWhitespaceCommonPrefixLength(a: string, b: string): number {
+  const len = Math.min(a.length, b.length);
+  let i = 0;
+  while (
+    i < len &&
+    a.charCodeAt(i) === b.charCodeAt(i) &&
+    !(/\s/.test(a[i]))
+  ) {
+    i++;
+  }
+  return i;
 }
