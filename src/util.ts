@@ -20,18 +20,34 @@ export function windowedPrefixSuffix(
   };
 }
 
+// Return a small, universal stop list per language.
+// We use a permissive double-newline stop to allow the model
+// to emit a single leading newline when it intends to move to
+// the next line, while still curbing long rambles.
 export function languageStopSequences(languageId: string): string[] | undefined {
-  switch (languageId) {
-    case 'python':
-      return ['\n\n'];
-    case 'javascript':
-    case 'typescript':
-    case 'jsx':
-    case 'tsx':
-      return ['\n\n'];
-    default:
-      return undefined;
+  const DOUBLE_NL_LANGS = new Set<string>([
+    // JS/TS
+    'javascript', 'typescript', 'javascriptreact', 'typescriptreact', 'jsx', 'tsx',
+    // Python
+    'python',
+    // C-family
+    'c', 'cpp', 'csharp', 'java', 'go', 'rust', 'kotlin', 'swift', 'scala',
+    // Web
+    'html', 'css', 'less', 'scss',
+    // Scripting
+    'shellscript', 'powershell', 'lua', 'perl', 'ruby', 'php',
+    // Data / others
+    'sql', 'json', 'jsonc', 'yaml', 'toml',
+    // Scientific
+    'r', 'julia', 'matlab',
+    // Markdown/plaintext (harmless; we still cut client-side)
+    'markdown', 'plaintext',
+  ]);
+
+  if (DOUBLE_NL_LANGS.has(languageId)) {
+    return ['\n\n'];
   }
+  return undefined;
 }
 
 export function sanitizeForModel(text: string): string {
