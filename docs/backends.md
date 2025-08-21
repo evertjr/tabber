@@ -9,7 +9,7 @@ Tabber treats all non‑Ollama servers as OpenAI‑compatible and uses a single 
   - `/v1/chat/completions`
 - Requests include:
   - Model name, temperature, max tokens
-  - Stops (for autos: single newline for JS/TS/Python; plus token leakage guards)
+  - Stops: double‑newline ("\n\n") for most languages so models can emit one leading newline; plus token‑leakage guards
   - FIM prompt embedding (templates) or `suffix` parameter for `/v1/completions`
 - Resource controls:
   - 10s per‑request timeout

@@ -15,6 +15,11 @@
 - `src/util.ts` — windowing, stop sequences, sanitization.
 - `src/context/*` — optional context collection (LSP, visited, edited).
 - `src/log.ts` — Output channel.
+  
+Runtime behavior:
+- Single in‑flight request guarded by AbortController.
+- Per‑request timeout (default ~10s) to avoid hangs.
+- Debounced automatic triggers (~150ms) to reduce server load.
 
 ## Tests (suggested)
 

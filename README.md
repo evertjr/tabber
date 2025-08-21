@@ -45,6 +45,13 @@ Completions endpoint (preferred): raw prefix as prompt + `suffix` param for stri
 
 Chat endpoint: strict system message + user message with PREFIX/SUFFIX markers (windowed). Optional context can be enabled (LSP/recent/clipboard).
 
+### Stops and line flow
+
+- Tabber uses a permissive double‑newline stop ("\n\n") for most languages so models can emit a single leading newline when they intend to move to the next line.
+- Autos are single‑line: we still cut client‑side at the first newline; manual Invoke can return up to 3 lines.
+- We do not strip the model’s intended leading whitespace/newline; we only trim equal non‑whitespace overlap with the upcoming buffer to avoid duplicates.
+- If the remainder of the current line has exactly one non‑whitespace character (e.g., an auto‑inserted closer), we omit it from the FIM suffix we send and overwrite it on accept to avoid duplicates like "]]", "}}", quotes, etc.
+
 ## License
 
 MIT

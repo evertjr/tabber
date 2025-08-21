@@ -67,8 +67,13 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
 
       const wasManuallyTriggered = context.triggerKind === vscode.InlineCompletionTriggerKind.Invoke;
       if (!wasManuallyTriggered) {
-        if (prefix.trim().length < cfg.minPrefixChars) return null;
-        if (suffix.trim().length < cfg.minSuffixChars) return null;
+        const prefixChars = prefix.trim().length;
+        const suffixChars = suffix.trim().length;
+        const atEndOfFile = suffixChars === 0; // caret has no suffix (likely EOF)
+        const atStartOfFile = position.line === 0 && position.character === 0 && prefixChars === 0;
+        // Require sufficient prefix unless at true SOF; only require suffix threshold if there IS a suffix.
+        if (!atStartOfFile && prefixChars < cfg.minPrefixChars) return null;
+        if (!atEndOfFile && suffixChars < cfg.minSuffixChars) return null;
       }
 
       // Build prompt with lightweight context

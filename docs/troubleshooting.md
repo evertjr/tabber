@@ -26,3 +26,9 @@
 
 - Tabber strips known chat/FIM tokens from prefix/suffix and adds stop guards.
 - If leakage persists, try switching to `/v1/completions` + FIM template.
+
+## Suggestions continue on the same line
+
+- Ensure your language’s stop is permissive (Tabber uses double‑newline by default) so the model can emit one leading newline.
+- Tabber preserves leading whitespace/newline intent and only trims equal non‑whitespace overlap with the upcoming buffer text.
+- If a single auto‑inserted closer/quote remains after the cursor, Tabber omits it from the FIM suffix it sends and overwrites it on accept to avoid duplication.
